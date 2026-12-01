@@ -56,9 +56,9 @@
       </CardContent>
       <CardFooter>
         <div class="flex flex-col text-center w-full text-sm">
-          <p class="text-muted-foreground">
-            Need an account? Ask an admin to invite you.
-          </p>
+          <div class="text-muted-foreground">
+            Need an account? <RequestAccessDialog />
+          </div>
           <NuxtLink to="/request_password_reset" >
             <Button variant="link" class="p-0 ml-1">
               Forgot Password?

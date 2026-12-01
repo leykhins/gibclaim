@@ -1174,7 +1174,7 @@ definePageMeta({
       <DialogHeader>
         <DialogTitle>Invite Users</DialogTitle>
         <DialogDescription>
-          Send email invitations to users to join the system. Users will provide their names during signup.
+          Send email invitations to users to join the system. They add their name and password when they accept.
         </DialogDescription>
       </DialogHeader>
       
