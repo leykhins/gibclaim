@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { useSupabaseClient, useSupabaseUser } from '#imports'
-import { useRouter } from 'vue-router'
 import { authHeaders } from '~/lib/apiAuth'
 import { useClaimSettings } from '~/composables/useClaimSettings'
 import {
@@ -90,7 +89,6 @@ import {
 
 const client = useSupabaseClient()
 const user = useSupabaseUser()
-const router = useRouter()
 // The default mileage rate (Rates page), for people without their own
 const { settings: claimSettings, load: loadClaimSettings } = useClaimSettings()
 
@@ -147,14 +145,18 @@ const inviteLoading = ref(false)
 const inviteLoadingMessage = ref('')
 const inviteSuccessMessage = ref('')
 const inviteErrorMessage = ref('')
+// One line per email that wasn't invited, saying why
+const inviteFailures = ref<string[]>([])
 
-// Confirm invite success and refresh
+// Close the invite dialog and show the new people in the list
 const confirmInviteSuccess = () => {
   showInviteDialog.value = false
   inviteSuccessMessage.value = ''
   inviteErrorMessage.value = ''
+  inviteFailures.value = []
   inviteEmails.value = [{ email: '', first_name: '', last_name: '', department: '' }]
-  router.go(0)
+  fetchUsers()
+  fetchPendingInvites()
 }
 
 // Department filter state - change from array to single value
@@ -544,81 +546,48 @@ const openAddUserDialog = () => {
     password: '',
     role: 'employee'
   }
+  addUserError.value = ''
   showAddUserDialog.value = true
 }
 
-// Add new user
+// The message a server route sent with its error, or a fallback
+const errorMessage = (error) =>
+  error?.data?.statusMessage || error?.statusMessage || error?.data?.message || error?.message || 'Unknown error'
+
+// Add a user with a password the admin sets. The server checks for an existing account.
+const addUserError = ref('')
+const addingUser = ref(false)
 const addNewUser = async () => {
-  if (!newUserForm.value.email) {
-    toast({
-      title: 'Error',
-      description: 'Email is required',
-      variant: 'destructive'
-    })
+  addUserError.value = ''
+  const email = newUserForm.value.email.trim()
+  if (!email) {
+    addUserError.value = 'Email is required.'
     return
   }
-  
+  if (newUserForm.value.password.length < 6) {
+    addUserError.value = 'Password must be at least 6 characters.'
+    return
+  }
+
+  addingUser.value = true
   try {
-    loading.value = true
-    // Generate a random password for initial setup
-    const tempPassword = Math.random().toString(36).slice(-10)
-    // Create user in Supabase Auth
-    const { data, error: authError } = await client.auth.admin.createUser({
-      email: newUserForm.value.email,
-      password: newUserForm.value.password || tempPassword,
-      email_confirm: true,
-      user_metadata: {
-        first_name: newUserForm.value.first_name,
-        last_name: newUserForm.value.last_name
-      }
+    await $fetch('/api/admin/create-user', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: { ...newUserForm.value, email },
     })
-    if (authError) {
-      // If admin API fails, use invite link method
-      const { error: inviteError } = await client.auth.admin.inviteUserByEmail(newUserForm.value.email, {
-        redirectTo: `${window.location.origin}/signup`
-      })
-      if (inviteError) throw inviteError
-      // Insert user record in users table
-      const { error: insertError } = await client
-        .from('users')
-        .insert({
-          email: newUserForm.value.email,
-          first_name: newUserForm.value.first_name,
-          last_name: newUserForm.value.last_name,
-          role: newUserForm.value.role
-        })
-      if (insertError) throw insertError
-    } else {
-      // User created successfully with admin API
-      const userId = data.user.id
-      // Insert user record in users table
-      const { error: insertError } = await client
-        .from('users')
-        .insert({
-          id: userId,
-          email: newUserForm.value.email,
-          first_name: newUserForm.value.first_name,
-          last_name: newUserForm.value.last_name,
-          role: newUserForm.value.role
-        })
-      if (insertError) throw insertError
-    }
     toast({
-      title: 'Success',
-      description: 'User invitation sent successfully',
-      variant: 'default'
+      title: 'User added',
+      description: `${email} can sign in now with the password you set.`,
     })
     showAddUserDialog.value = false
     fetchUsers()
+    fetchPendingInvites()
   } catch (error) {
     console.error('Error adding user:', error)
-    toast({
-      title: 'Error',
-      description: `Failed to add user: ${error.message}`,
-      variant: 'destructive'
-    })
+    addUserError.value = errorMessage(error)
   } finally {
-    loading.value = false
+    addingUser.value = false
   }
 }
 
@@ -701,8 +670,11 @@ const openInviteDialog = () => {
     email: '', 
     first_name: '', 
     last_name: '', 
-    department: '' 
+    department: ''
   }]
+  inviteSuccessMessage.value = ''
+  inviteErrorMessage.value = ''
+  inviteFailures.value = []
   showInviteDialog.value = true
 }
 
@@ -723,70 +695,49 @@ const removeEmailField = (index) => {
   }
 }
 
-// Send invitations to multiple users
+// Send invitations. The server answers per email, so show each problem by its address.
 const sendInvitations = async () => {
-  // Clear previous messages
   inviteSuccessMessage.value = ''
   inviteErrorMessage.value = ''
-  
-  // Validate emails only - first name and last name will be provided by users during signup
-  const invalidEntries = inviteEmails.value.filter(entry => 
-    !entry.email || !entry.email.includes('@')
-  )
-  
-  if (invalidEntries.length > 0) {
-    inviteErrorMessage.value = 'Please provide valid email for all users'
+  inviteFailures.value = []
+
+  const emails = inviteEmails.value.map(entry => entry.email.trim()).filter(Boolean)
+  if (emails.length === 0) {
+    inviteErrorMessage.value = 'Enter at least one email address.'
     return
   }
-  
+
   inviteLoading.value = true
-  
+  inviteLoadingMessage.value = emails.length > 1 ? `Sending ${emails.length} invitations...` : 'Sending the invitation...'
   try {
-    // Send invitation emails through the server API
-    inviteLoadingMessage.value = 'Sending invitation emails...'
-    
-    // Use $fetch instead of useFetch for mounted components
     const response = await $fetch('/api/admin/invite-users', {
       method: 'POST',
       headers: await authHeaders(),
-      body: {
-        users: inviteEmails.value.map(entry => ({ email: entry.email }))
-      }
+      body: { users: emails.map(email => ({ email })) },
     })
-    
-    if (!response) {
-      throw new Error('No response received from server')
+
+    const failures = response.results.filter(r => !r.success)
+    inviteFailures.value = failures.map(r => r.error || `${r.email}: unknown error`)
+
+    if (response.sent > 0) {
+      inviteSuccessMessage.value = response.sent === 1
+        ? `Invitation sent to ${response.results.find(r => r.success).email}.`
+        : `${response.sent} invitations sent.`
+      // Keep only the rows that failed, so they can be fixed and sent again
+      const failed = new Set(failures.map(r => r.email))
+      inviteEmails.value = inviteEmails.value.filter(entry => failed.has(entry.email.trim().toLowerCase()))
     }
-    
-    if (!response.success) {
-      throw new Error(response.message || 'Failed to send invitations')
+    if (failures.length) {
+      inviteErrorMessage.value = failures.length === 1
+        ? 'This invitation was not sent:'
+        : `${failures.length} invitations were not sent:`
     }
-    
-    // Calculate success statistics
-    const successCount = response.results.filter(r => r.success).length
-    
-    // Set success message - keep dialog open for confirmation
-    if (successCount === inviteEmails.value.length) {
-      inviteSuccessMessage.value = `Successfully invited ${successCount} users!`
-    } else if (successCount > 0) {
-      inviteSuccessMessage.value = `Invited ${successCount} of ${inviteEmails.value.length} users.`
-      
-      // If there were any failures, include details
-      const failedEntries = response.results
-        .filter(r => !r.success)
-        .map(r => `${r.email} (${r.error || 'Unknown error'})`)
-        .join('; ')
-      
-      if (failedEntries) {
-        inviteErrorMessage.value = `Issues: ${failedEntries}`
-      }
-    } else {
-      throw new Error('Failed to send any invitations')
+    if (inviteEmails.value.length === 0) {
+      inviteEmails.value = [{ email: '', first_name: '', last_name: '', department: '' }]
     }
   } catch (error) {
     console.error('Error processing invitations:', error)
-    const detail = error?.data?.detail || error?.message || 'Unknown error'
-    inviteErrorMessage.value = `Error: ${detail}`
+    inviteErrorMessage.value = errorMessage(error)
   } finally {
     inviteLoading.value = false
     inviteLoadingMessage.value = ''
@@ -1166,9 +1117,14 @@ definePageMeta({
       <DialogHeader>
         <DialogTitle>Add New User</DialogTitle>
         <DialogDescription>
-          Create a new user account.
+          Create an account with a password you choose. They can sign in right away, so let them know the password. To have them set their own, use Invite Users instead.
         </DialogDescription>
       </DialogHeader>
+      <Alert v-if="addUserError" variant="destructive">
+        <AlertCircle class="h-4 w-4" />
+        <AlertTitle>Could not add this user</AlertTitle>
+        <AlertDescription>{{ addUserError }}</AlertDescription>
+      </Alert>
       <div class="grid gap-4 py-4">
         <div class="grid grid-cols-4 items-center gap-4">
           <label class="text-right">First Name</label>
@@ -1204,7 +1160,10 @@ definePageMeta({
       </div>
       <DialogFooter>
         <Button variant="outline" @click="showAddUserDialog = false">Cancel</Button>
-        <Button @click="addNewUser">Create User</Button>
+        <Button :disabled="addingUser" @click="addNewUser">
+          <Loader2 v-if="addingUser" class="mr-2 h-4 w-4 animate-spin" />
+          Create User
+        </Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>
@@ -1222,15 +1181,20 @@ definePageMeta({
       <!-- Success message -->
       <Alert v-if="inviteSuccessMessage" variant="default" class="mt-2">
         <CheckCircle class="h-4 w-4" />
-        <AlertTitle>Success</AlertTitle>
+        <AlertTitle>Sent</AlertTitle>
         <AlertDescription>{{ inviteSuccessMessage }}</AlertDescription>
       </Alert>
-      
-      <!-- Error message -->
+
+      <!-- Error message, with the reason for each email that wasn't invited -->
       <Alert v-if="inviteErrorMessage" variant="destructive" class="mt-2">
         <AlertCircle class="h-4 w-4" />
-        <AlertTitle>Error</AlertTitle>
-        <AlertDescription>{{ inviteErrorMessage }}</AlertDescription>
+        <AlertTitle>{{ inviteFailures.length ? inviteErrorMessage : 'Could not send invitations' }}</AlertTitle>
+        <AlertDescription>
+          <ul v-if="inviteFailures.length" class="mt-1 list-disc space-y-1 pl-4">
+            <li v-for="(failure, i) in inviteFailures" :key="i">{{ failure }}</li>
+          </ul>
+          <template v-else>{{ inviteErrorMessage }}</template>
+        </AlertDescription>
       </Alert>
       
       <div class="py-4">
@@ -1272,7 +1236,7 @@ definePageMeta({
       <DialogFooter>
         <template v-if="inviteSuccessMessage">
           <Button @click="confirmInviteSuccess">
-            OK
+            Done
           </Button>
         </template>
         <template v-else>
