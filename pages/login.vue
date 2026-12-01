@@ -3,9 +3,9 @@
     <Card v-if="!user" class="w-full max-w-md">
       <CardHeader>
         <img src="/gibraltar_construction_logo.svg" alt="Gibraltar Construction Logo" width="60%" height="auto" class="mx-auto mb-3" />
-        <CardTitle class="text-center">{{ isLogin ? 'Login' : 'Sign Up' }}</CardTitle>
+        <CardTitle class="text-center">Login</CardTitle>
         <CardDescription class="text-center">
-          Enter your credentials to {{ isLogin ? 'access your account' : 'create an account' }}
+          Enter your credentials to access your account
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -38,7 +38,7 @@
             :disabled="loading"
           >
             <Loader2 v-if="loading" class="mr-2 h-4 w-4 animate-spin" />
-            {{ isLogin ? 'Login' : 'Sign Up' }}
+            Login
           </Button>
         </form>
         
@@ -56,12 +56,9 @@
       </CardContent>
       <CardFooter>
         <div class="flex flex-col text-center w-full text-sm">
-          <div>
-            {{ isLogin ? "Don't have an account?" : "Already have an account?" }}
-            <Button variant="link" @click="toggleAuthMode" class="p-0 ml-1">
-            {{ isLogin ? 'Sign Up' : 'Login' }}
-          </Button>
-          </div>
+          <p class="text-muted-foreground">
+            Need an account? Ask an admin to invite you.
+          </p>
           <NuxtLink to="/request_password_reset" >
             <Button variant="link" class="p-0 ml-1">
               Forgot Password?
@@ -102,7 +99,6 @@ const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref(null)
-const isLogin = ref(true)
 const successMessage = ref(null)
 
 // Redirect if already logged in
@@ -125,29 +121,13 @@ const handleLogin = async () => {
   loading.value = true
   
   try {
-    if (isLogin.value) {
-      // Login
-      const { error: loginError } = await client.auth.signInWithPassword({
-        email: email.value,
-        password: password.value
-      })
-      
-      if (loginError) throw loginError
-      // Redirect will happen via the user watcher
-    } else {
-      // Sign up
-      const { error: signUpError } = await client.auth.signUp({
-        email: email.value,
-        password: password.value,
-        options: {
-          emailRedirectTo: `${window.location.origin}/confirm`
-        }
-      })
-      
-      if (signUpError) throw signUpError
-      
-      successMessage.value = "Account created successfully! Please check your email for a verification link."
-    }
+    const { error: loginError } = await client.auth.signInWithPassword({
+      email: email.value,
+      password: password.value
+    })
+    
+    if (loginError) throw loginError
+    // Redirect will happen via the user watcher
   } catch (e) {
     error.value = e.message
   } finally {
@@ -159,10 +139,6 @@ const handleLogout = async () => {
   await client.auth.signOut()
 }
 
-const toggleAuthMode = () => {
-  isLogin.value = !isLogin.value
-  error.value = null
-}
 </script>
 
 

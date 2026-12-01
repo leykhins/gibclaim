@@ -67,11 +67,15 @@ export default defineEventHandler(async (event) => {
     return { deleted: userId }
   }
 
-  // The on_auth_user_deleted trigger removes the matching public.users row
-  // in the same transaction, so either both go or neither does.
+  // public.users.id cascades from auth.users (20261201182904), so the
+  // profile row goes in the same statement: either both go or neither does.
   const { error } = await admin.auth.admin.deleteUser(userId)
   if (error) {
-    throw createError({ statusCode: 500, statusMessage: `Could not delete the account: ${error.message}` })
+    // Supabase hides the underlying database error behind a generic message
+    const detail = /database error/i.test(error.message)
+      ? 'The database refused the delete, usually because other records still point at this account. Deactivate them instead.'
+      : error.message
+    throw createError({ statusCode: 502, statusMessage: `Could not delete ${found.user.email ?? 'the account'}. ${detail}` })
   }
   return { deleted: userId, email: found.user.email }
 })
