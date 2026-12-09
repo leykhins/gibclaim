@@ -1,12 +1,13 @@
+import tailwindcss from '@tailwindcss/vite'
+
 export default defineNuxtConfig({
-  compatibilityDate: '2024-11-01',
+  compatibilityDate: '2026-12-01',
   devtools: { enabled: true },
   modules: [
-    '@nuxtjs/tailwindcss',
     'shadcn-nuxt',
-    '@nuxtjs/supabase',
-    'nuxt-pdfmake'
+    '@nuxtjs/supabase'
   ],
+  css: ['~/assets/css/tailwind.css'],
   shadcn: {
     /**
      * Prefix for all the imported component
@@ -14,11 +15,11 @@ export default defineNuxtConfig({
     prefix: '',
     /**
      * Directory that the component lives in.
-     * @default "./components/ui"
      */
-    componentDir: './components/ui'
+    componentDir: '@/components/ui'
   },
   vite: {
+    plugins: [tailwindcss()],
     optimizeDeps: {
       include: ['cookie'],
       exclude: ['heic-to']

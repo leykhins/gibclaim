@@ -1,0 +1,160 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Gibraltar's palette: near-black primary, orange (#F15A1F-ish) secondary and accent. */
+:root {
+  --background: hsl(0 0% 100%);
+  --foreground: hsl(0 0% 10%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(0 0% 10%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(0 0% 10%);
+  --primary: hsl(0 0% 10%);
+  --primary-foreground: hsl(0 0% 98%);
+  --secondary: hsl(16 92% 53%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(0 0% 96.1%);
+  --muted-foreground: hsl(0 0% 45.1%);
+  --accent: hsl(16 92% 53%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 84.2% 60.2%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(0 0% 89.8%);
+  --input: hsl(0 0% 89.8%);
+  --ring: hsl(16 92% 53%);
+  --chart-1: hsl(16 92% 53%);
+  --chart-2: hsl(0 0% 10%);
+  --chart-3: hsl(16 92% 40%);
+  --chart-4: hsl(0 0% 20%);
+  --chart-5: hsl(16 92% 60%);
+  --radius: 0.5rem;
+
+  --vis-tooltip-background-color: none !important;
+  --vis-tooltip-border-color: none !important;
+  --vis-tooltip-text-color: none !important;
+  --vis-tooltip-shadow-color: none !important;
+  --vis-tooltip-backdrop-filter: none !important;
+  --vis-tooltip-padding: none !important;
+}
+
+.dark {
+  --background: hsl(0 0% 10%);
+  --foreground: hsl(0 0% 98%);
+  --card: hsl(0 0% 10%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover: hsl(0 0% 10%);
+  --popover-foreground: hsl(0 0% 98%);
+  --primary: hsl(0 0% 98%);
+  --primary-foreground: hsl(0 0% 10%);
+  --secondary: hsl(16 92% 53%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(0 0% 15.9%);
+  --muted-foreground: hsl(0 0% 64.9%);
+  --accent: hsl(16 92% 53%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 62.8% 30.6%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(0 0% 15.9%);
+  --input: hsl(0 0% 15.9%);
+  --ring: hsl(16 92% 53%);
+  --chart-1: hsl(16 92% 53%);
+  --chart-2: hsl(0 0% 98%);
+  --chart-3: hsl(16 92% 40%);
+  --chart-4: hsl(0 0% 80%);
+  --chart-5: hsl(16 92% 60%);
+}
+
+@theme inline {
+  --font-sans: Inter, sans-serif;
+
+  --text-responsive-xs: clamp(0.75rem, 1vw, 0.875rem);
+  --text-responsive-sm: clamp(0.875rem, 1.2vw, 1rem);
+  --text-responsive-base: clamp(1rem, 1.5vw, 1.125rem);
+  --text-responsive-lg: clamp(1.125rem, 2vw, 1.25rem);
+  --text-responsive-xl: clamp(1.25rem, 2.5vw, 1.5rem);
+  --text-responsive-2xl: clamp(1.5rem, 3vw, 1.875rem);
+  --text-responsive-3xl: clamp(1.875rem, 4vw, 2.25rem);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+/* Remove shadows from cards only */
+@utility card {
+  box-shadow: none !important;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  /* Tailwind v4 dropped the pointer cursor on buttons; bring it back for anything clickable. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="checkbox"],
+  [role="combobox"]:not([data-disabled]),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Utilities the shadcn-vue attachment component expects */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+@utility scroll-fade-x {
+  mask-image: linear-gradient(to right, transparent, black 1rem, black calc(100% - 1rem), transparent);
+}
+@utility shimmer {
+  background: linear-gradient(90deg, currentColor 40%, color-mix(in oklab, currentColor 35%, transparent) 50%, currentColor 60%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
