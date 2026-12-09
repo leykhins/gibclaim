@@ -1,5 +1,5 @@
 import { Resend } from 'resend'
-import { isReviewerQueueClaim } from '~/lib/claimRouting'
+import { isReviewerQueueClaim } from '#shared/claimRouting'
 import type { EmailClaim } from '../utils/emailTemplates'
 
 /**
