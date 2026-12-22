@@ -13,6 +13,7 @@
   import { cn } from '@/lib/utils'
   import { parseLocalDateString } from '~/lib/utils'
   import { useClaimSettings } from '~/composables/useClaimSettings'
+  import { requiresDescription } from '~/lib/claimCategories'
   import { percentLabel } from '~/lib/claimSettings'
   import { Skeleton } from '@/components/ui/skeleton'
   import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -255,10 +256,10 @@
     }
   })
 
-  // Check if the currently editing claim is a meals category
-  const isEditingMealsCategory = computed(() => {
+  // Meals and gifts need a description
+  const editNeedsDescription = computed(() => {
     const cat = dbCategories.value.find(c => c.id === editForm.value.categoryId)
-    return !!cat && cat.name.toLowerCase().includes('meal')
+    return requiresDescription(cat?.name)
   })
 
   // Check if the currently editing claim is a mileage category
@@ -438,7 +439,7 @@
     editFormErrors.value = {}
     let isValid = true
     
-    if (isEditingMealsCategory.value && !editForm.value.description.trim()) {
+    if (editNeedsDescription.value && !editForm.value.description.trim()) {
       editFormErrors.value.description = 'Description is required'
       isValid = false
     }
@@ -929,8 +930,8 @@
             </div>
           </div>
 
-          <!-- 3. Description (meals only) -->
-          <div v-if="isEditingMealsCategory" class="space-y-2">
+          <!-- 3. Description (meals and gifts only) -->
+          <div v-if="editNeedsDescription" class="space-y-2">
             <Label class="flex items-center">
               Description <span class="text-red-500 ml-1">*</span>
             </Label>

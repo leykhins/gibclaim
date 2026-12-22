@@ -45,6 +45,7 @@ import { RangeCalendar } from '@/components/ui/range-calendar'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import ClaimCorrectionDialog from '~/components/ClaimCorrectionDialog.vue'
+import { requiresDescription } from '~/lib/claimCategories'
 import { correctionAccess } from '~/lib/claimCorrection'
 import ReceiptViewer from '@/components/ReceiptViewer.vue'
 import AccountingExportMenu from '@/components/AccountingExportMenu.vue'
@@ -1242,9 +1243,9 @@ const generateEmployeePDF = async (employeeId, includeDownloaded = false) => {
             const descriptionContent = []
 
             const descText = (request.description ?? '').trim()
-            const isMealsCategory = (category.name || '').toLowerCase().includes('meal')
-            // Meals: label the user-provided description so it is explicit on the PDF
-            if (isMealsCategory) {
+            const labelDescription = requiresDescription(category.name)
+            // Meals and gifts: label the user-provided description so it is explicit on the PDF
+            if (labelDescription) {
               descriptionContent.push({
                 text: [
                   { text: 'Expense description: ', bold: true },
