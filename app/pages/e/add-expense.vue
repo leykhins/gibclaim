@@ -14,6 +14,7 @@
   import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
   import { cn } from '@/lib/utils'
   import { useClaimSettings } from '~/composables/useClaimSettings'
+  import { requiresDescription } from '~/lib/claimCategories'
   import { liveOutKind, liveOutRate, parkingGst, percentLabel } from '~/lib/claimSettings'
   import { Skeleton } from '@/components/ui/skeleton'
   import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -295,7 +296,7 @@
 
   const isLiveOutDayTripCategory = (expense: any): boolean => liveOutKind(expenseCategoryName(expense)) === 'dayTrip'
 
-  // Meals need a description. Any other expense can have one, except live out,
+  // Meals and gifts need a description. Any other expense can have one, except live out,
   // whose description the form writes from the dates. Mileage takes one per trip,
   // added after the description written from the route.
   const canAddDescription = (expense: any): boolean =>
@@ -383,6 +384,10 @@
     for (const expense of expenses.value) {
       const liveOutError = validateLiveOutExpense(expense)
       if (liveOutError) return liveOutError
+      // The input's `required` lets a description of only spaces through.
+      if (showField.value(expense.id, 'description') && !(expense.description || '').trim()) {
+        return `${expenseCategoryName(expense)} needs a description.`
+      }
     }
     return null
   }
@@ -455,7 +460,7 @@
       case 'isCompanyEvent':
         return subcategoryName.includes('company event')
       case 'description':
-        return categoryName.includes('meal')
+        return requiresDescription(category.name)
       case 'gst':
         return true // Show GST for all categories
       case 'pst':
@@ -1833,7 +1838,7 @@
                 </div>
               </div>
 
-              <!-- Description field - required for all Meal subcategories -->
+              <!-- Description field - required for Meals and Gift -->
               <div v-if="showField(expense.id, 'description')" class="space-y-2 md:col-span-2">
                 <Label for="description" class="flex items-center">
                   Description <span class="text-red-500 ml-1">*</span>
@@ -2016,7 +2021,7 @@
                 />
               </div>
               
-              <!-- Related Employee - for Employee to Employee meals -->
+              <!-- Related Employee - for Employee to Employee meals and Employee gifts -->
               <div v-if="showField(expense.id, 'relatedEmployee')" class="space-y-2">
                 <Label for="relatedEmployee" class="flex items-center">
                   Employee Name <span class="text-red-500 ml-1">*</span>
