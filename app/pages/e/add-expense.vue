@@ -16,6 +16,7 @@
   import { useClaimSettings } from '~/composables/useClaimSettings'
   import { requiresDescription } from '~/lib/claimCategories'
   import { liveOutKind, liveOutRate, parkingGst, percentLabel } from '~/lib/claimSettings'
+  import { routePoint, type PickedPlace } from '~/lib/mileagePlaces'
   import { Skeleton } from '@/components/ui/skeleton'
   import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
   import { toast } from 'vue-sonner'
@@ -101,6 +102,8 @@
     jobNumber: string;
     startLocation: string;
     destination: string;
+    startPlace?: PickedPlace;
+    destinationPlace?: PickedPlace;
     distance: string;
     date: DateValue;
     datePopoverOpen: boolean;
@@ -1095,6 +1098,7 @@
                   const expenseIndex = expenses.value.findIndex(e => e.id === expense.id)
                   if (expenseIndex !== -1 && expenses.value[expenseIndex].mileageEntries) {
                     expenses.value[expenseIndex].mileageEntries[entryIndex].startLocation = place.formatted_address
+                    expenses.value[expenseIndex].mileageEntries[entryIndex].startPlace = { address: place.formatted_address, placeId: place.place_id }
                   }
                   calculateDistanceForEntry(expense.id, entryIndex)
                 }
@@ -1118,6 +1122,7 @@
                   const expenseIndex = expenses.value.findIndex(e => e.id === expense.id)
                   if (expenseIndex !== -1 && expenses.value[expenseIndex].mileageEntries) {
                     expenses.value[expenseIndex].mileageEntries[entryIndex].destination = place.formatted_address
+                    expenses.value[expenseIndex].mileageEntries[entryIndex].destinationPlace = { address: place.formatted_address, placeId: place.place_id }
                   }
                   calculateDistanceForEntry(expense.id, entryIndex)
                 }
@@ -1144,8 +1149,8 @@
     // Only calculate if both addresses have values
     if (entry.startLocation && entry.destination) {
       const request = {
-        origins: [entry.startLocation],
-        destinations: [entry.destination],
+        origins: [routePoint(entry.startLocation, entry.startPlace)],
+        destinations: [routePoint(entry.destination, entry.destinationPlace)],
         travelMode: 'DRIVING',
         unitSystem: window.google.maps.UnitSystem.METRIC
       }
