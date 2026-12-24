@@ -15,6 +15,7 @@
   import { useClaimSettings } from '~/composables/useClaimSettings'
   import { requiresDescription } from '~/lib/claimCategories'
   import { percentLabel } from '~/lib/claimSettings'
+  import { routePoint, type PickedPlace } from '~/lib/mileagePlaces'
   import { Skeleton } from '@/components/ui/skeleton'
   import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
   import { toast } from 'vue-sonner'
@@ -48,6 +49,10 @@
 
   // Google Maps
   let distanceMatrixService: any = null
+  // Addresses picked while editing. A saved claim only has the address text.
+  let editStartPlace: PickedPlace | null = null
+  let editDestinationPlace: PickedPlace | null = null
+  let editDistanceRequest = 0
   const isGoogleMapsLoaded = ref(false)
   let mapsLoadPoll: ReturnType<typeof setInterval> | null = null
 
@@ -307,6 +312,7 @@
             const place = autoStart.getPlace()
             if (place?.formatted_address) {
               editForm.value.startLocation = place.formatted_address
+              editStartPlace = { address: place.formatted_address, placeId: place.place_id }
               calculateEditDistance()
             }
           })
@@ -319,6 +325,7 @@
             const place = autoEnd.getPlace()
             if (place?.formatted_address) {
               editForm.value.destination = place.formatted_address
+              editDestinationPlace = { address: place.formatted_address, placeId: place.place_id }
               calculateEditDistance()
             }
           })
@@ -334,14 +341,30 @@
     const { startLocation, destination } = editForm.value
     if (!startLocation || !destination) return
 
+    // Only the latest request may set the distance
+    const requestId = ++editDistanceRequest
+
+    // Same trip as saved: keep its distance, since the address text alone can
+    // match the wrong city. Picking an address again recalculates it.
+    const saved = editingClaim.value
+    if (
+      saved?.travel_distance && !editStartPlace && !editDestinationPlace &&
+      startLocation === saved.start_location && destination === saved.destination
+    ) {
+      editForm.value.distance = saved.travel_distance.toString()
+      recalculateMileageAmount()
+      return
+    }
+
     const request = {
-      origins: [startLocation],
-      destinations: [destination],
+      origins: [routePoint(startLocation, editStartPlace)],
+      destinations: [routePoint(destination, editDestinationPlace)],
       travelMode: 'DRIVING',
       unitSystem: window.google.maps.UnitSystem.METRIC
     }
 
     distanceMatrixService.getDistanceMatrix(request, (response: any, status: string) => {
+      if (requestId !== editDistanceRequest) return
       if (status === 'OK') {
         const result = response.rows[0].elements[0]
         if (result.status === 'OK') {
@@ -392,6 +415,9 @@
   // Edit claim
   const editClaim = (claim: any) => {
     editingClaim.value = claim
+    editStartPlace = null
+    editDestinationPlace = null
+    editDistanceRequest++
     
     // Populate edit form
     editForm.value = {
